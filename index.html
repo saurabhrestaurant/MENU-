@@ -22,7 +22,7 @@ button{font:inherit;border:0;border-radius:10px;padding:10px 15px;background:var
 button.g{background:transparent;color:var(--ac);border:1.5px solid var(--ac)}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
 .seg{display:flex;border:1.5px solid var(--bd);border-radius:12px;overflow:hidden;margin:18px 0 10px}
-.seg button{flex:1;border-radius:0;background:var(--card);color:var(--tx);font-weight:500}
+.seg button{flex:1;border-radius:0;background:var(--card);color:var(--tx);font-weight:500;font-size:15px;padding:11px 2px;white-space:nowrap}
 .seg button.on{background:var(--ac);color:var(--on);font-weight:700}
 .cats{display:flex;gap:8px;overflow-x:auto;padding:8px 0;position:sticky;top:0;background:var(--bg);z-index:5}
 .cats button{white-space:nowrap;padding:7px 14px;background:transparent;color:var(--tx);border:1px solid var(--bd);font-weight:500}
@@ -49,6 +49,8 @@ input,select{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px 
 .box{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}.row{display:flex;gap:8px;flex-wrap:wrap}.row input{flex:1;min-width:120px}
 #qr{display:flex;justify-content:center;padding:12px;background:#fff;border-radius:12px;width:max-content;margin:10px auto}
 .ic{width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:#fff}.ic svg{width:15px;height:15px}.ic.ig{background:linear-gradient(45deg,#f9a03f,#e1306c,#833ab4)}.ic.fbk{background:#1877f2;border-radius:50%}
+.pp #poster{background:#fff}
+@media print{body.pp *{visibility:hidden}body.pp #poster,body.pp #poster *{visibility:visible}body.pp #poster{position:fixed;left:0;top:0;width:100%;background:#fff;color:#000;border:0}body.pp #poster h2,body.pp #poster .mu{color:#000}}
 .tb{display:flex;gap:10px;position:fixed;left:12px;top:12px;z-index:30}
 .hero.sm{padding-top:72px}.hero.sm h1{font-size:30px;margin:0}
 .bn{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--hi);color:#241812;font-weight:700;font-size:15px}.bn.cl{background:#c0392b;color:#fff}
@@ -73,7 +75,7 @@ a.btn{display:inline-block;text-decoration:none;border-radius:10px;padding:10px 
 const FIREBASE_CONFIG={apiKey:"AIzaSyAYaoO0Mn64y5rdKV9Wc-EJUARGJRbB_CA",authDomain:"menu-by-saurabh-restaurant.firebaseapp.com",projectId:"menu-by-saurabh-restaurant",storageBucket:"menu-by-saurabh-restaurant.firebasestorage.app",messagingSenderId:"422020756064",appId:"1:422020756064:web:90d15726cfb0f9a939c905"};
 firebase.initializeApp(FIREBASE_CONFIG);
 const auth=firebase.auth(),ref=firebase.firestore().doc('menu/main');
-let D={name:'My Restaurant',phone:'',time:'',wifi:'',wifipw:'',review:'',upi:'',payqr:'',insta:'',fb:'',banner:'',closed:false,items:[]};
+let D={name:'My Restaurant',phone:'',time:'',wifi:'',wifipw:'',review:'',upi:'',payqr:'',insta:'',fb:'',banner:'',closed:false,disc:0,tagline:'',address:'',items:[]};
 const app=document.getElementById('app');
 let cart={},isOwner=false,edit=false,showCart=false,showQR=false,showWifi=false,busy=false,view='menu',menuOpen=false,orders=[],ordUnsub=null,B=null,billId='',billUnsub=null,vf='all',cf='All',q='';
 const h=(t,p={},...c)=>{const e=document.createElement(t);for(const k in p){if(k.startsWith('on'))e[k]=p[k];else e.setAttribute(k,p[k])}c.flat().forEach(x=>e.append(x));return e};
@@ -89,10 +91,13 @@ const loadMine=()=>Promise.all(ids().map(id=>OR().doc(id).get().then(x=>x.exists
 const OR=()=>firebase.firestore().collection('orders');
 const link=(v,base)=>/^http/i.test(v)?v:base+v.replace(/^@/,'');
 const parseV=i=>(i.vs||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const a=x.split('=');return{l:(a[0]||'').trim(),p:Number(a[1])||0,m:Number(a[2])||0}}).filter(v=>v.l&&v.p);
-const ent=()=>Object.keys(cart).map(k=>{const a=k.split('|'),i=D.items.find(x=>x.id===a[0]);if(!i)return null;const v=a[1]!==undefined?parseV(i)[+a[1]]:null;return{k,i,q:cart[k],n:i.name+(v?' ('+v.l+')':''),p:v?v.p:i.price}}).filter(Boolean);
+const ent=()=>Object.keys(cart).map(k=>{const a=k.split('|'),i=D.items.find(x=>x.id===a[0]);if(!i)return null;const v=a[1]!==undefined?parseV(i)[+a[1]]:null;return{k,i,q:cart[k],n:i.name+(v?' ('+v.l+')':''),p:eff(v?v.p:i.price)}}).filter(Boolean);
 const total=()=>ent().reduce((s,e)=>s+e.q*e.p,0);
 const count=()=>ent().reduce((s,e)=>s+e.q,0);
 const off=(p,m)=>m>p?Math.round((m-p)/m*100):0;
+const dd=()=>Math.min(90,Math.max(0,Number(D.disc)||0));
+const eff=p=>Math.round(p*(100-dd())/100);
+const pr=(p,m)=>({p:eff(p),m:m>p?m:(dd()>0?p:0)});
 const isClosed=()=>!!D.closed;
 let dp=null,dpErr='';
 function render(){
@@ -104,9 +109,10 @@ function render(){
  const canBack=!!(billId||preview||view!=='menu'||(showCart&&count())||(edit&&isOwner)||(location.hash==='#owner'&&!isOwner));
  const goBack=()=>{menuOpen=false;if(billId)location.hash='';else if(preview){preview=null;showCart=true}else if(view!=='menu')view='menu';else if(showCart)showCart=false;else if(edit)edit=false;else if(location.hash==='#owner')location.hash='';render();scrollTo(0,0)};
  const sub=!!(billId||preview||view!=='menu'||(showCart&&count())||(edit&&isOwner));
- const hero=h('div',{class:'hero'+(sub?' sm':'')},h('div',{class:'tb'},canBack?h('button',{class:'kb','aria-label':'Back',onclick:goBack},'←'):'',h('button',{class:'kb','aria-label':'Menu',onclick:()=>{menuOpen=!menuOpen;render()}},'⋮')),h('h1',{},D.name),sub?'':h('div',{class:'mu'},'Pick your dishes and place your order'));
+ const hero=h('div',{class:'hero'+(sub?' sm':'')},h('div',{class:'tb'},canBack?h('button',{class:'kb','aria-label':'Back',onclick:goBack},'←'):'',h('button',{class:'kb','aria-label':'Menu',onclick:()=>{menuOpen=!menuOpen;render()}},'⋮')),h('h1',{},D.name),sub?'':h('div',{class:'mu'},D.tagline||'Pick your dishes and place your order'));
  const ch=h('div',{class:'chips'});
  ch.append(h('span',{class:'chip'},isClosed()?'🔴 Closed':'🟢 Open now'));
+ if(D.address)ch.append(h('a',{class:'chip',href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(D.address),target:'_blank',rel:'noopener'},'📍 Find us'));
  if(D.time)ch.append(h('span',{class:'chip'},'⏱ Ready in '+D.time));
  if(D.wifi)ch.append(h('button',{class:'chip',style:'font-weight:500',onclick:()=>{showWifi=!showWifi;render()}},'📶 Free WiFi'));
  if(D.phone)ch.append(h('a',{class:'chip',href:'tel:+'+D.phone.replace(/\D/g,'')},'📞 Call us'));
@@ -114,11 +120,14 @@ function render(){
  if(D.fb)ch.append(h('a',{class:'chip',href:link(D.fb,'https://facebook.com/'),target:'_blank',rel:'noopener','aria-label':'Facebook'},ico('fbk'),'Facebook'));
  if(D.review)ch.append(h('a',{class:'chip',href:D.review,target:'_blank',rel:'noopener'},'⭐ Rate us on Google'));
  if(!sub)hero.append(ch);app.append(hero);
- {const bn=isClosed()?'We are closed right now. Orders are paused.':D.banner;if(!sub&&bn)app.append(h('div',{class:'bn'+(isClosed()?' cl':'')},bn))}
+ {const bn=isClosed()?'We are closed right now. Orders are paused.':(D.banner||(dd()>0?dd()+'% off on all dishes':''));if(!sub&&bn)app.append(h('div',{class:'bn'+(isClosed()?' cl':'')},bn))}
  if(showWifi&&D.wifi&&!sub)app.append(h('div',{class:'box'},h('div',{},'Network: ',h('b',{},D.wifi)),h('div',{},'Password: ',h('b',{},D.wifipw||'No password')),D.wifipw?h('button',{class:'g',style:'margin-top:8px',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(D.wifipw);alert('Password copied')}},'Copy password'):''));
  if(menuOpen){const go=(f)=>()=>{menuOpen=false;if(location.hash)location.hash='';f();render()};
   hero.append(h('div',{class:'dd'},(isOwner?[['🧾 Order history',()=>{view='orders';edit=false}],['💰 Payment history',()=>{view='pays';edit=false}],['✏️ Edit menu',()=>{view='menu';edit=true}],['📱 Show QR',()=>{view='menu';edit=false;showQR=!showQR}],['🍽️ Menu',()=>{view='menu';edit=false}],['Logout',()=>auth.signOut()]]:[['🍽️ Menu',()=>{view='menu'}],['🧾 My orders',()=>{view='myorders';loadMine()}],['💰 My payments',()=>{view='mypays';loadMine()}]]).map(([l,f])=>h('button',{onclick:go(f)},l))))}
- if(showQR&&isOwner){const qq=h('div',{id:'qr'});app.append(qq);new QRCode(qq,{text:location.origin+location.pathname,width:170,height:170});app.append(h('div',{class:'mu',style:'text-align:center'},'Screenshot or print this QR for tables'))}
+ if(showQR&&isOwner){const qq=h('div',{id:'qr'});new QRCode(qq,{text:location.origin+location.pathname,width:200,height:200});
+  const pst=h('div',{id:'poster',class:'box',style:'text-align:center'},h('h2',{style:'margin:0'},D.name),h('div',{class:'mu'},'Scan the QR to see the menu and order'),qq,D.address?h('div',{class:'mu'},D.address):'');
+  const dl=()=>{const c=document.querySelector('#qr canvas'),im=document.querySelector('#qr img'),u=c?c.toDataURL('image/png'):(im&&im.src);if(!u)return;const x=document.createElement('a');x.href=u;x.download='menu-qr.png';x.click()};
+  app.append(pst,h('div',{class:'row noprint'},h('button',{onclick:dl},'Download QR'),h('button',{class:'g',onclick:()=>{document.body.classList.add('pp');window.print();document.body.classList.remove('pp')}},'Print poster')))}
  if(billId)return billView();
  if(preview)return previewView();
  if(showCart&&count()){checkout();return}
@@ -137,7 +146,7 @@ function render(){
  const card=i=>{const V=parseV(i),n=cart[i.id]||0;
   const open1=()=>{dp={id:i.id,vi:0};dpErr='';render()};
   const act=i.out?h('span',{class:'mu'},'Sold out'):V.length?h('button',{onclick:open1},'Choose'):n?h('div',{class:'q'},h('button',{onclick:()=>{cart[i.id]--;if(!cart[i.id])delete cart[i.id];render()}},'−'),String(n),h('button',{onclick:()=>{cart[i.id]++;render()}},'+')):h('button',{onclick:()=>{if(isClosed())return alert('Store is closed right now.');cart[i.id]=1;render()}},'Add');
-  const p0=V.length?V[0].p:i.price,m0=V.length?V[0].m:(i.mrp||0),d=off(p0,m0);
+  const b0=V.length?pr(V[0].p,V[0].m):pr(i.price,i.mrp||0),p0=b0.p,m0=b0.m,d=off(p0,m0);
   const meta=h('div',{class:'mu'});
   if(i.rating)meta.append(h('span',{class:'rt'},h('i',{},'★ '),String(i.rating)+'  '));
   if(i.spicy)meta.append('🌶️'.repeat(i.spicy));
@@ -146,14 +155,14 @@ function render(){
   return c};
  const pop=D.items.filter(i=>i.best&&!i.out&&ok(i));
  if(pop.length&&cf==='All'&&!q){any=true;app.append(h('h2',{},'⭐ Popular'),h('div',{class:'grid'},pop.map(card)))}
- cats.forEach(c=>{const L=D.items.filter(i=>(i.cat||'Menu')===c&&ok(i));if(!L.length)return;any=true;app.append(h('h2',{},c),h('div',{class:'grid'},L.map(card)))});
+ cats.forEach(c=>{const L=D.items.filter(i=>(i.cat||'Menu')===c&&ok(i));if(!L.length)return;any=true;app.append(h('h2',{},c,h('span',{class:'mu',style:'font-weight:400;margin-left:8px'},L.length+(L.length>1?' items':' item'))),h('div',{class:'grid'},L.map(card)))});
  if(!any)app.append(h('p',{class:'mu',style:'margin-top:24px'},D.items.length?'No dishes match. Try another filter.':'The menu is empty. The owner can add dishes with Edit menu.'));
- if(dp){const i=D.items.find(x=>x.id===dp.id);if(i){const V=parseV(i),v=V[dp.vi],p=v?v.p:i.price,m=v?v.m:(i.mrp||0),d=off(p,m);
+ if(dp){const i=D.items.find(x=>x.id===dp.id);if(i){const V=parseV(i),v=V[dp.vi],b=v?pr(v.p,v.m):pr(i.price,i.mrp||0),p=b.p,m=b.m,d=off(p,m);
   const close=()=>{dp=null;render()};
   const add=()=>{if(isClosed()||i.out){dpErr=isClosed()?'Store is closed right now.':'This dish is sold out.';render();return}const k=V.length?i.id+'|'+dp.vi:i.id;cart[k]=(cart[k]||0)+1;dp=null;render()};
   const meta=h('div',{class:'mu'});if(i.rating)meta.append(h('span',{class:'rt'},h('i',{},'★ '),String(i.rating)+'  '));if(i.spicy)meta.append('🌶️'.repeat(i.spicy));
   const sb=h('div',{class:'sb'},h('b',{style:'font-size:21px'},h('span',{class:'dot'+(i.veg?'':' nv')}),i.name),meta,h('div',{},h('span',{class:'price',style:'font-size:24px'},'₹'+p),m>p?h('s',{class:'mrp'},'₹'+m):'',d?h('span',{class:'dsc2'},d+'% off'):''),i.desc?h('p',{class:'mu',style:'font-size:15px;margin:0'},i.desc):'');
-  if(V.length){sb.append(h('div',{class:'mu'},'Choose size'),h('div',{class:'row'},V.map((x,j)=>h('button',{class:'chipv'+(j===dp.vi?' on':''),onclick:()=>{dp.vi=j;dpErr='';render()}},x.l+' · ₹'+x.p))))}
+  if(V.length){sb.append(h('div',{class:'mu'},'Choose size'),h('div',{class:'row'},V.map((x,j)=>h('button',{class:'chipv'+(j===dp.vi?' on':''),onclick:()=>{dp.vi=j;dpErr='';render()}},x.l+' · ₹'+eff(x.p)))))}
   sb.append(h('button',{class:'big',style:'width:100%;flex:none',onclick:add},'Add to cart'));if(dpErr)sb.append(h('div',{style:'color:#c0392b;font-weight:700'},dpErr));
   app.append(h('div',{class:'scrim',onclick:close}),h('div',{class:'sheet'},h('button',{class:'xb','aria-label':'Close',onclick:close},'✕'),i.img?h('img',{src:i.img,alt:i.name,class:'sp'}):'',sb))}}
  if(count())app.append(h('div',{class:'bar',role:'button',tabindex:'0',onclick:()=>{showCart=true;render();scrollTo(0,0)}},h('div',{class:'bl'},h('span',{class:'bp'},'₹'+total()),h('span',{class:'bs'},count()+(count()>1?' items':' item'))),h('span',{class:'bt'},'View order →')));
@@ -169,17 +178,17 @@ function checkout(){
  const b=h('div',{class:'box'},h('b',{},'Your order'));
  ent().forEach(e=>b.append(h('div',{class:'mu'},e.q+' × '+e.n+' = ₹'+e.q*e.p)));
  const ps=h('select',{onchange:()=>{f.pay=ps.value}});if(D.upi||D.payqr)ps.append(h('option',{value:'upi'},'Pay online (UPI)'));ps.append(h('option',{value:'cash'},'Pay cash'));ps.value=f.pay;
- b.append(h('b',{},'Total: ₹'+total()),inp(f,'name','Your name'),inp(f,'phone','Your mobile number'),inp(f,'where','Table no. / delivery address'),inp(f,'note','Note (less spicy, etc.)'),h('div',{class:'mu'},'How will you pay?'),ps);
- const place=()=>{if(isClosed())return alert('Store is closed right now. Orders are paused.');if(!f.name||!f.phone||!f.where)return alert('Please fill name, phone and table/address.');
+ b.append(h('b',{},'Total: ₹'+total()),D.address?h('div',{class:'mu'},'📍 '+D.address):'',inp(f,'name','Your name'),inp(f,'phone','Your mobile number'),inp(f,'where','Table number (or write Takeaway)'),inp(f,'note','Note (less spicy, etc.)'),h('div',{class:'mu'},'How will you pay?'),ps);
+ const place=()=>{if(isClosed())return alert('Store is closed right now. Orders are paused.');if(!f.name||!f.phone||!f.where)return alert('Please fill name, phone and table number.');
   preview={no:Math.floor(1000+Math.random()*9000),name:f.name,phone:f.phone,where:f.where,note:f.note,items:ent().map(e=>({n:e.n,q:e.q,p:e.p})),total:total(),pay:f.pay,paid:false};render();scrollTo(0,0)};
  b.append(h('div',{class:'row',style:'margin-top:10px'},h('button',{class:'big',onclick:place},'Place order')));
  app.append(b);
 }
 function previewView(){
  const o=preview;
- const b=h('div',{class:'box sum'},h('h2',{style:'margin-top:0'},'Check your order'),h('div',{class:'mu'},'Your order is placed only after you press Confirm.'),h('hr',{}));
+ const b=h('div',{class:'box sum'},h('h2',{style:'margin-top:0'},'Check your order'),h('div',{class:'mu'},'Your order is placed only after you press Confirm.'),D.address?h('div',{class:'mu'},'📍 '+D.address):'',h('hr',{}));
  o.items.forEach(x=>b.append(h('div',{class:'row',style:'justify-content:space-between'},h('span',{},x.q+' × '+x.n),h('span',{},'₹'+x.q*x.p))));
- b.append(h('hr',{}),h('div',{class:'row',style:'justify-content:space-between;font-size:20px'},h('b',{},'Total'),h('b',{},'₹'+o.total)),h('hr',{}),h('div',{},'Name: '+o.name),h('div',{},'Phone: '+o.phone),h('div',{},'Table/Address: '+o.where),o.note?h('div',{},'Note: '+o.note):'',h('div',{},'Payment: '+(o.pay==='upi'?'UPI / Online':'Cash')));
+ b.append(h('hr',{}),h('div',{class:'row',style:'justify-content:space-between;font-size:20px'},h('b',{},'Total'),h('b',{},'₹'+o.total)),h('hr',{}),h('div',{},'Name: '+o.name),h('div',{},'Phone: '+o.phone),h('div',{},'Table: '+o.where),D.address?h('div',{class:'mu'},'📍 '+D.address):'',o.note?h('div',{},'Note: '+o.note):'',h('div',{},'Payment: '+(o.pay==='upi'?'UPI / Online':'Cash')));
  const confirmIt=async(e)=>{if(isClosed())return alert('Store is closed right now. Orders are paused.');e.target.disabled=true;e.target.textContent='Placing…';
   try{const r=await OR().add(Object.assign({},o,{at:firebase.firestore.FieldValue.serverTimestamp()}));cart={};showCart=false;preview=null;form={name:'',phone:'',where:'',note:'',pay:''};location.hash='bill-'+r.id}catch(x){alert('Could not place order: '+x.message);e.target.disabled=false;e.target.textContent='Confirm order'}};
  app.append(b,h('div',{class:'row'},h('button',{class:'big g',onclick:()=>{preview=null;showCart=true;render()}},'Edit order'),h('button',{class:'big',onclick:confirmIt},'Confirm order')));
@@ -189,7 +198,7 @@ function billView(){
  if(B===null)return app.append(h('p',{class:'mu'},'Loading bill…'));
  if(B==='none')return app.append(h('p',{},'Bill not found.'),back);
  const o=B;saveId(o.id);const url=location.origin+location.pathname+'#bill-'+o.id;
- const b=h('div',{class:'box'},h('h2',{style:'margin-top:0'},D.name),h('div',{class:'mu'},'Bill #'+o.no+' · '+fmt(o.at)),h('div',{},o.name+' · '+o.phone),h('div',{class:'mu'},'Table/Address: '+o.where+(o.note?' · Note: '+o.note:'')),h('hr',{}));
+ const b=h('div',{class:'box'},h('h2',{style:'margin-top:0'},D.name),h('div',{class:'mu'},'Bill #'+o.no+' · '+fmt(o.at)),h('div',{},o.name+' · '+o.phone),h('div',{class:'mu'},'Table: '+o.where+(o.note?' · Note: '+o.note:'')),D.address?h('div',{class:'mu'},'📍 '+D.address):'',h('hr',{}));
  o.items.forEach(x=>b.append(h('div',{class:'row',style:'justify-content:space-between'},h('span',{},x.q+' × '+x.n),h('span',{},'₹'+x.q*x.p))));
  b.append(h('hr',{}),h('div',{class:'row',style:'justify-content:space-between;font-size:18px'},h('b',{},'Total'),h('b',{},'₹'+o.total)),h('div',{style:'margin-top:6px'},'Payment: '+(o.pay==='upi'?'UPI / Online':'Cash')+' · '+(o.paid?'PAID ✅':'Pending ⏳')),h('div',{class:'mu',style:'margin-top:8px'},'Thank you for ordering!'));
  app.append(b);
@@ -201,7 +210,7 @@ function billView(){
   else if(o.pay==='upi'&&D.payqr)pb.append(h('b',{},'Pay ₹'+o.total),h('div',{class:'mu'},'Scan this QR with any UPI app.'),h('img',{src:D.payqr,alt:'Payment QR',style:'width:200px;max-width:100%;display:block;margin:10px auto;background:#fff;border-radius:12px'}));
   else pb.append(h('b',{},'Pay ₹'+o.total+' in cash'),h('div',{class:'mu'},'Please pay at the counter.'));
   pb.append(h('div',{class:'mu',style:'margin-top:8px'},'After you pay, the restaurant confirms it and this bill shows PAID. Keep this page open or save the link.'));app.append(pb)}
- const p=D.phone.replace(/\D/g,''),m=`*New Order #${o.no}* – ${D.name}\n\n`+o.items.map(x=>`• ${x.n} × ${x.q} = ₹${x.q*x.p}`).join('\n')+`\n\n*Total: ₹${o.total}*\nPayment: ${o.pay==='upi'?'UPI':'Cash'}\n\nName: ${o.name}\nPhone: ${o.phone}\nTable/Address: ${o.where}\nNote: ${o.note||'-'}\nBill: ${url}`;
+ const p=D.phone.replace(/\D/g,''),m=`*New Order #${o.no}* – ${D.name}\n\n`+o.items.map(x=>`• ${x.n} × ${x.q} = ₹${x.q*x.p}`).join('\n')+`\n\n*Total: ₹${o.total}*\nPayment: ${o.pay==='upi'?'UPI':'Cash'}\n\nName: ${o.name}\nPhone: ${o.phone}\nTable: ${o.where}\nNote: ${o.note||'-'}\nBill: ${url}`;
  const r=h('div',{class:'row noprint'});
  if(p&&!o.paid&&!isOwner)r.append(h('a',{class:'btn',href:'https://wa.me/'+p+'?text='+encodeURIComponent(m)},'Send order on WhatsApp'));
  r.append(h('button',{class:'g',onclick:()=>window.print()},'Print / Save bill'));
@@ -221,7 +230,7 @@ function pick(i,k,w,qq){k=k||'img';
  f.onchange=()=>{if(!f.files[0])return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,(w||420)/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);i[k]=c.toDataURL('image/jpeg',qq||.6);render()};im.src=r.result};r.readAsDataURL(f.files[0])};
  return f}
 function editor(){
- app.append(h('div',{class:'box'},h('b',{},'Restaurant details'),inp(D,'name','Restaurant name'),inp(D,'phone','WhatsApp number with country code, e.g. 919876543210'),inp(D,'time','Order ready time, e.g. 20–25 min'),inp(D,'wifi','WiFi name'),inp(D,'wifipw','WiFi password'),inp(D,'review','Google review link (optional)'),inp(D,'insta','Instagram username or link'),inp(D,'fb','Facebook page name or link'),inp(D,'banner','Offer banner, e.g. 20% off on weekends'),chk(D,'closed','Store closed (pause orders)'),inp(D,'upi','UPI ID for payments, e.g. name@bank'),h('div',{class:'mu',style:'margin-top:6px'},'Bank/UPI QR photo (optional, used if no UPI ID):'),D.payqr?h('img',{class:'prev',src:D.payqr,alt:''}):'',pick(D,'payqr',600,.85)),h('h2',{},'Menu items'));
+ app.append(h('div',{class:'box'},h('b',{},'Restaurant details'),inp(D,'name','Restaurant name'),inp(D,'phone','WhatsApp number with country code, e.g. 919876543210'),inp(D,'time','Order ready time, e.g. 20–25 min'),inp(D,'wifi','WiFi name'),inp(D,'wifipw','WiFi password'),inp(D,'review','Google review link (optional)'),inp(D,'insta','Instagram username or link'),inp(D,'fb','Facebook page name or link'),inp(D,'tagline','Tagline under the name (optional)'),inp(D,'address','Shop address (shown on the QR poster)'),inp(D,'banner','Offer banner, e.g. 20% off on weekends'),inp(D,'disc','Discount on all dishes in % (0 = no discount)',true,'number'),chk(D,'closed','Store closed (pause orders)'),inp(D,'upi','UPI ID for payments, e.g. name@bank'),h('div',{class:'mu',style:'margin-top:6px'},'Bank/UPI QR photo (optional, used if no UPI ID):'),D.payqr?h('img',{class:'prev',src:D.payqr,alt:''}):'',pick(D,'payqr',600,.85)),h('h2',{},'Menu items'));
  D.items.forEach((i,ix)=>{const r=h('div',{class:'box'},inp(i,'name','Dish name'),inp(i,'desc','Short description (optional)'),h('div',{class:'row'},inp(i,'price','Price',true,'number'),inp(i,'cat','Category')),h('div',{class:'row'},inp(i,'rating','Rating 0–5',true,'number'),inp(i,'spicy','Spicy 0–3',true,'number')),h('div',{class:'row'},inp(i,'mrp','MRP, cut-price (optional)',true,'number')),inp(i,'vs','Sizes (optional): Half=150=180, Full=250=300'));
   r.append(chk(i,'veg','Veg'),chk(i,'best','Bestseller'),chk(i,'drink','Drink'),chk(i,'out','Sold out'));
   if(i.img)r.append(h('img',{class:'prev',src:i.img,alt:''}));
@@ -234,7 +243,7 @@ async function save(){
  render();
 }
 auth.onAuthStateChanged(u=>{isOwner=!!u;if(!u){edit=false;menuOpen=false;view='menu';ordUnsub&&ordUnsub();ordUnsub=null;orders=[]}else if(!ordUnsub)ordUnsub=OR().orderBy('at','desc').limit(100).onSnapshot(x=>{orders=x.docs.map(d=>Object.assign({id:d.id},d.data()));render()},e=>console.log(e));render()});
-ref.onSnapshot(s=>{if(s.exists&&!edit){D=Object.assign({time:'',wifi:'',wifipw:'',review:'',upi:'',payqr:'',insta:'',fb:'',banner:'',closed:false},s.data());if(!D.items)D.items=[]}render()},()=>render());
+ref.onSnapshot(s=>{if(s.exists&&!edit){D=Object.assign({time:'',wifi:'',wifipw:'',review:'',upi:'',payqr:'',insta:'',fb:'',banner:'',closed:false,disc:0,tagline:'',address:''},s.data());if(!D.items)D.items=[]}render()},()=>render());
 addEventListener('hashchange',render);
 render();
 </script></body></html>
